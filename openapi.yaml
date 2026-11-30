@@ -1,0 +1,6267 @@
+openapi: 3.0.3
+info:
+  title: Brew Go API
+  version: 1.0.0
+  description: 'REST API for the Brew Go coffee-ordering application (ITPE101 final
+    project). Base path /api/v1. Success: { success, data, meta }. Errors: { success:false,
+    error:{code,message,details}, requestId }.'
+servers:
+- url: http://localhost:3000/api/v1
+  description: Local
+- url: '{apiUrl}/api/v1'
+  description: Deployed
+  variables:
+    apiUrl:
+      default: https://your-api.onrender.com
+tags:
+- name: System
+- name: Auth
+- name: Users
+- name: Catalog
+- name: Branches
+- name: Inventory
+- name: Coupons
+- name: Admin
+- name: Favorites
+- name: Cart
+- name: Checkout
+- name: Orders
+- name: Payments
+- name: Webhooks
+- name: Rewards
+- name: Notifications
+- name: AI
+- name: Contact
+paths:
+  /health:
+    get:
+      tags:
+      - System
+      summary: Service and database health
+      operationId: get_health
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        example: ok
+                      service:
+                        type: string
+                        example: brewgo-api
+                      version:
+                        type: string
+                        example: v1
+                      time:
+                        type: string
+                        example: '2026-11-29T08:00:00.000Z'
+                      database:
+                        type: object
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  status: ok
+                  service: brewgo-api
+                  version: v1
+                  time: '2026-11-29T08:00:00.000Z'
+                  database: {}
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Create a customer account and sign in
+      operationId: post_auth_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Keth Bahian
+                email:
+                  type: string
+                  example: keth@example.com
+                phone:
+                  type: string
+                  example: 917 123 4567
+                address:
+                  type: string
+                  example: Quezon Ave, Iligan City
+                password:
+                  type: string
+                  example: Brewgo2026
+                  minLength: 8
+                  maxLength: 72
+                acceptTerms:
+                  type: boolean
+                  example: true
+              required:
+              - fullName
+              - email
+              - phone
+              - address
+              - password
+              - acceptTerms
+              additionalProperties: false
+            example:
+              fullName: Keth Bahian
+              email: keth@example.com
+              phone: 917 123 4567
+              address: Quezon Ave, Iligan City
+              password: Brewgo2026
+              acceptTerms: true
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthSession'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  token: 3f6c...64 hex characters
+                  tokenType: Bearer
+                  expiresAt: '2026-11-30T04:00:00.000Z'
+                  user:
+                    id: 1
+                    fullName: Maya Santos
+                    email: maya.santos@email.com
+                    phone: 09178902341
+                    address: Jose Ong St., Iligan City
+                    role: null
+                    tier: Gold
+                    pointsBalance: 120
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '429':
+          description: Too many requests. Please wait a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests. Please wait a moment.
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Sign in with email or phone
+      operationId: post_auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                identifier:
+                  type: string
+                  example: maya.santos@email.com
+                password:
+                  type: string
+                  example: Password123
+              required:
+              - identifier
+              - password
+              additionalProperties: false
+            example:
+              identifier: maya.santos@email.com
+              password: Password123
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthSession'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  token: 3f6c...64 hex characters
+                  tokenType: Bearer
+                  expiresAt: '2026-11-30T04:00:00.000Z'
+                  user:
+                    id: 1
+                    fullName: Maya Santos
+                    email: maya.santos@email.com
+                    phone: 09178902341
+                    address: Jose Ong St., Iligan City
+                    role: null
+                    tier: Gold
+                    pointsBalance: 120
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '429':
+          description: Too many requests. Please wait a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests. Please wait a moment.
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: End the current session
+      operationId: post_auth_logout
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      loggedOut:
+                        type: boolean
+                        example: true
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  loggedOut: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /users/me:
+    get:
+      tags:
+      - Users
+      summary: Current profile, perks and tier
+      operationId: get_users_me
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  fullName: Maya Santos
+                  email: maya.santos@email.com
+                  phone: 09178902341
+                  address: Jose Ong St., Iligan City
+                  role: null
+                  tier: Gold
+                  pointsBalance: 120
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Users
+      summary: Update profile
+      operationId: patch_users_me
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: Maya S.
+                phone:
+                  type: string
+                  example: 09178902341
+                address:
+                  type: string
+                  example: New address 123
+                avatarUrl:
+                  type: string
+                  example: https://example.com/a.png
+              additionalProperties: false
+            example:
+              fullName: Maya S.
+              phone: 09178902341
+              address: New address 123
+              avatarUrl: https://example.com/a.png
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  fullName: Maya Santos
+                  email: maya.santos@email.com
+                  phone: 09178902341
+                  address: Jose Ong St., Iligan City
+                  role: null
+                  tier: Gold
+                  pointsBalance: 120
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /users/me/payment-methods:
+    get:
+      tags:
+      - Users
+      summary: List saved payment methods
+      operationId: get_users_me_payment_methods
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Users
+      summary: Save a payment method (label only, never card numbers)
+      operationId: post_users_me_payment_methods
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - ewallet
+                  - card
+                provider:
+                  type: string
+                  example: Visa
+                last4:
+                  type: string
+                  example: '4108'
+                label:
+                  type: string
+                  example: Visa ending in 4108
+              required:
+              - type
+              - provider
+              additionalProperties: false
+            example:
+              type: null
+              provider: Visa
+              last4: '4108'
+              label: Visa ending in 4108
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /users/me/payment-methods/{id}:
+    delete:
+      tags:
+      - Users
+      summary: Remove a saved payment method
+      operationId: delete_users_me_payment_methods_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /home:
+    get:
+      tags:
+      - Catalog
+      summary: Home screen bundle (categories, best sellers, active order)
+      operationId: get_home
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+      security:
+      - {}
+      - bearerAuth: []
+  /branches:
+    get:
+      tags:
+      - Branches
+      summary: List branches
+      operationId: get_branches
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Branch'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  name: BGC High Street
+                  address: 9th Ave cor. 28th St
+                  city: Taguig City
+                  openTime: 07:00
+                  closeTime: '21:00'
+                  phone: 02 8123 4567
+                  acceptsDelivery: true
+                  slotCapacity: 5
+  /branches/{id}:
+    get:
+      tags:
+      - Branches
+      summary: Get one branch
+      operationId: get_branches_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Branch'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: BGC High Street
+                  address: 9th Ave cor. 28th St
+                  city: Taguig City
+                  openTime: 07:00
+                  closeTime: '21:00'
+                  phone: 02 8123 4567
+                  acceptsDelivery: true
+                  slotCapacity: 5
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+    patch:
+      tags:
+      - Branches
+      summary: Set the pickup-slot capacity of a branch (admin)
+      operationId: patch_branches_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                slotCapacity:
+                  type: integer
+                  example: 5
+                  minimum: 1
+                  maximum: 50
+              required:
+              - slotCapacity
+              additionalProperties: false
+            example:
+              slotCapacity: 5
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Branch'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: BGC High Street
+                  address: 9th Ave cor. 28th St
+                  city: Taguig City
+                  openTime: 07:00
+                  closeTime: '21:00'
+                  phone: 02 8123 4567
+                  acceptsDelivery: true
+                  slotCapacity: 5
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /branches/{id}/pickup-slots:
+    get:
+      tags:
+      - Branches
+      summary: Pickup slots for today with remaining capacity (Level 3)
+      operationId: get_branches_id_pickup_slots
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/PickupSlots'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  branchId: 1
+                  date: '2026-11-29'
+                  slotMinutes: 15
+                  capacity: 5
+                  slots:
+                  - slot: '14:30'
+                    capacity: 5
+                    booked: 2
+                    remaining: 3
+                    available: true
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /categories:
+    get:
+      tags:
+      - Catalog
+      summary: List categories with product counts
+      operationId: get_categories
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - key: beans
+                  label: Coffee Beans
+                  productCount: 3
+    post:
+      tags:
+      - Catalog
+      summary: Create a category (admin)
+      operationId: post_categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+                  example: beans
+                label:
+                  type: string
+                  example: Coffee Beans
+              required:
+              - key
+              - label
+              additionalProperties: false
+            example:
+              key: beans
+              label: Coffee Beans
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Category'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  key: beans
+                  label: Coffee Beans
+                  productCount: 3
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /categories/{key}:
+    patch:
+      tags:
+      - Catalog
+      summary: Rename a category (admin)
+      operationId: patch_categories_key
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label:
+                  type: string
+                  example: Beans
+              required:
+              - label
+              additionalProperties: false
+            example:
+              label: Beans
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Category'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  key: beans
+                  label: Coffee Beans
+                  productCount: 3
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    delete:
+      tags:
+      - Catalog
+      summary: Delete an empty category (admin)
+      operationId: delete_categories_key
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /products:
+    get:
+      tags:
+      - Catalog
+      summary: Search, filter, sort and paginate products
+      operationId: get_products
+      parameters:
+      - name: search
+        in: query
+        schema:
+          type: string
+        description: Matches name, description and tags
+      - name: category
+        in: query
+        schema:
+          type: string
+      - name: minPrice
+        in: query
+        schema:
+          type: number
+          minimum: 0
+      - name: maxPrice
+        in: query
+        schema:
+          type: number
+          minimum: 0
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - price_asc
+          - price_desc
+          - newest
+      - name: available
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+        description: Only in-stock products
+      - name: bestSeller
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 50
+        description: Maximum 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 20
+                  totalPages: 1
+                  hasNext: false
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - {}
+      - bearerAuth: []
+    post:
+      tags:
+      - Catalog
+      summary: Create a product (admin)
+      operationId: post_products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+            example:
+              name: Mocha Latte
+              description: Espresso, milk and chocolate
+              category: hot
+              price: 160
+              imageUrl: ''
+              stock: 90
+              stockReason: Initial stock
+              isBestSeller: false
+              available: true
+              plantBased: false
+              tags:
+              - sweet
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /products/{id}:
+    get:
+      tags:
+      - Catalog
+      summary: Get one product
+      operationId: get_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - {}
+      - bearerAuth: []
+    put:
+      tags:
+      - Catalog
+      summary: Replace a product (admin)
+      operationId: put_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+            example:
+              name: Mocha Latte
+              description: Espresso, milk and chocolate
+              category: hot
+              price: 160
+              imageUrl: ''
+              stock: 90
+              stockReason: Initial stock
+              isBestSeller: false
+              available: true
+              plantBased: false
+              tags:
+              - sweet
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    patch:
+      tags:
+      - Catalog
+      summary: Change some product fields (admin)
+      operationId: patch_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                price:
+                  type: number
+                  example: 145
+                available:
+                  type: boolean
+                  example: false
+                stock:
+                  type: integer
+                  example: 10
+                stockReason:
+                  type: string
+                  example: recount
+              additionalProperties: false
+            example:
+              price: 145
+              available: false
+              stock: 10
+              stockReason: recount
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    delete:
+      tags:
+      - Catalog
+      summary: Delete a product (admin). Soft-deleted when it appears in an order.
+      operationId: delete_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /products/{id}/image:
+    get:
+      tags:
+      - Catalog
+      summary: Product image (binary)
+      operationId: get_products_id_image
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+    put:
+      tags:
+      - Catalog
+      summary: Replace a product image (admin, base64, max 1 MB)
+      operationId: put_products_id_image
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contentType:
+                  type: string
+                  example: image/jpeg
+                data:
+                  type: string
+                  example: <base64>
+              required:
+              - contentType
+              - data
+              additionalProperties: false
+            example:
+              contentType: image/jpeg
+              data: <base64>
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /products/{id}/stock-adjustments:
+    get:
+      tags:
+      - Inventory
+      summary: Stock audit trail for a product (admin)
+      operationId: get_products_id_stock_adjustments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StockAdjustment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  productId: 14
+                  productName: House Blend Beans 250g
+                  previousStock: 25
+                  newStock: 20
+                  delta: -5
+                  reason: damaged in storage
+                  actor:
+                    type: admin
+                    id: 3
+                  at: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    post:
+      tags:
+      - Inventory
+      summary: Adjust stock with a reason (admin)
+      operationId: post_products_id_stock_adjustments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentInput'
+            example:
+              delta: -5
+              setTo: 20
+              reason: damaged in storage
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/StockAdjustment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  productId: 14
+                  productName: House Blend Beans 250g
+                  previousStock: 25
+                  newStock: 20
+                  delta: -5
+                  reason: damaged in storage
+                  actor:
+                    type: admin
+                    id: 3
+                  at: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /coupons:
+    get:
+      tags:
+      - Coupons
+      summary: List coupons with usage counts (admin)
+      operationId: get_coupons
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Coupon'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  code: BREWGO10
+                  title: 10% off your order
+                  type: null
+                  value: 10
+                  minSpend: 100
+                  expiresAt: '2027-11-29T00:00:00.000Z'
+                  usageLimit: 500
+                  perCustomerLimit: 1
+                  active: true
+                  usageCount: 3
+                  remaining: 497
+                  expired: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    post:
+      tags:
+      - Coupons
+      summary: Create a coupon (admin)
+      operationId: post_coupons
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponInput'
+            example:
+              code: WELCOME50
+              title: PHP 50 off
+              type: null
+              value: 50
+              minSpend: 200
+              expiresAt: '2027-12-31T23:59:59Z'
+              usageLimit: 100
+              perCustomerLimit: 1
+              active: true
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Coupon'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  code: BREWGO10
+                  title: 10% off your order
+                  type: null
+                  value: 10
+                  minSpend: 100
+                  expiresAt: '2027-11-29T00:00:00.000Z'
+                  usageLimit: 500
+                  perCustomerLimit: 1
+                  active: true
+                  usageCount: 3
+                  remaining: 497
+                  expired: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /coupons/{id}:
+    get:
+      tags:
+      - Coupons
+      summary: Get a coupon (admin)
+      operationId: get_coupons_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Coupon'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  code: BREWGO10
+                  title: 10% off your order
+                  type: null
+                  value: 10
+                  minSpend: 100
+                  expiresAt: '2027-11-29T00:00:00.000Z'
+                  usageLimit: 500
+                  perCustomerLimit: 1
+                  active: true
+                  usageCount: 3
+                  remaining: 497
+                  expired: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    patch:
+      tags:
+      - Coupons
+      summary: Update or deactivate a coupon (admin)
+      operationId: patch_coupons_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                active:
+                  type: boolean
+                  example: false
+                usageLimit:
+                  type: integer
+                  example: 50
+              additionalProperties: false
+            example:
+              active: false
+              usageLimit: 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Coupon'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  code: BREWGO10
+                  title: 10% off your order
+                  type: null
+                  value: 10
+                  minSpend: 100
+                  expiresAt: '2027-11-29T00:00:00.000Z'
+                  usageLimit: 500
+                  perCustomerLimit: 1
+                  active: true
+                  usageCount: 3
+                  remaining: 497
+                  expired: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+    delete:
+      tags:
+      - Coupons
+      summary: Delete an unused coupon (admin)
+      operationId: delete_coupons_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /admin/dashboard:
+    get:
+      tags:
+      - Admin
+      summary: Operational summary (admin)
+      operationId: get_admin_dashboard
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Dashboard'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  generatedAt: '2026-11-29T08:00:00.000Z'
+                  currency: PHP
+                  totalOrders: 12
+                  paidOrders: 9
+                  grossSales: 3450
+                  pendingOrders: 2
+                  ordersByStatus: {}
+                  lowStockThreshold: 5
+                  lowStock:
+                  - id: 12
+                    name: Almond Croissant
+                    category: pastries
+                    stock: 3
+                  flaggedPayments:
+                  - {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** role. A customer token receives 403.
+  /favorites:
+    get:
+      tags:
+      - Favorites
+      summary: List favorites
+      operationId: get_favorites
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Favorites
+      summary: Add a favorite
+      operationId: post_favorites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId:
+                  type: integer
+                  example: 3
+              required:
+              - productId
+              additionalProperties: false
+            example:
+              productId: 3
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  name: Spanish Latte
+                  description: Espresso with steamed milk and condensed milk.
+                  category: hot
+                  price: 150
+                  currency: PHP
+                  imageUrl: /api/v1/products/1/image
+                  isBestSeller: true
+                  plantBased: false
+                  tags:
+                  - sweet
+                  isAvailable: true
+                  lowStock: false
+                  optionGroups:
+                  - {}
+                  isFavorite: false
+                  stock: 100
+                  isActive: true
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /favorites/{productId}:
+    delete:
+      tags:
+      - Favorites
+      summary: Remove a favorite
+      operationId: delete_favorites_productId
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /cart:
+    get:
+      tags:
+      - Cart
+      summary: View the cart with server-calculated totals
+      operationId: get_cart
+      parameters:
+      - name: fulfillment
+        in: query
+        schema:
+          type: string
+          enum:
+          - pickup
+          - delivery
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Cart
+      summary: Empty the cart
+      operationId: delete_cart
+      responses:
+        '204':
+          description: Success, no body
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /cart/items:
+    post:
+      tags:
+      - Cart
+      summary: Add an item
+      operationId: post_cart_items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId:
+                  type: integer
+                  example: 13
+                quantity:
+                  type: integer
+                  example: 2
+                  minimum: 1
+                  maximum: 20
+                options:
+                  type: object
+                note:
+                  type: string
+                  example: Warm it please
+              required:
+              - productId
+              additionalProperties: false
+            example:
+              productId: 13
+              quantity: 2
+              options: {}
+              note: Warm it please
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /cart/items/{itemId}:
+    patch:
+      tags:
+      - Cart
+      summary: Change quantity, options or note
+      operationId: patch_cart_items_itemId
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: integer
+                  example: 3
+              additionalProperties: false
+            example:
+              quantity: 3
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Cart
+      summary: Remove an item
+      operationId: delete_cart_items_itemId
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /cart/coupon:
+    post:
+      tags:
+      - Cart
+      summary: Apply a coupon code
+      operationId: post_cart_coupon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  example: BREWGO10
+              required:
+              - code
+              additionalProperties: false
+            example:
+              code: BREWGO10
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Cart
+      summary: Remove the coupon
+      operationId: delete_cart_coupon
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  items:
+                  - itemId: 1
+                    productId: 13
+                    name: Butter Croissant
+                    quantity: 2
+                    unitPrice: 150
+                    lineTotal: 300
+                    issues:
+                    - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  couponCode: BREWGO10
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /checkout:
+    post:
+      tags:
+      - Checkout
+      summary: Create an order and a payment session (requires Idempotency-Key)
+      operationId: post_checkout
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 128
+        description: Repeating the same key and body returns the same order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutInput'
+            example:
+              fulfillment: pickup
+              paymentMethod: ewallet
+              branchId: 1
+              pickupTime: '14:30'
+              deliveryAddress: Quezon Ave, Iligan City
+              couponCode: BREWGO10
+              note: Less ice
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      order:
+                        $ref: '#/components/schemas/Order'
+                      payment:
+                        type: object
+                        properties:
+                          method:
+                            type: string
+                            example: ewallet
+                          status:
+                            type: string
+                            example: pending
+                          checkoutUrl:
+                            type: string
+                            example: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                        additionalProperties: false
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  order:
+                    id: 8
+                    orderNumber: BG-8930
+                    status: pending_payment
+                    fulfillment: null
+                    branchId: 1
+                    pickupTime: '14:30'
+                    pickupSlot: '14:30'
+                    items:
+                    - {}
+                    pricing:
+                      subtotal: 300
+                      discount: 30
+                      deliveryFee: 0
+                      total: 270
+                      currency: PHP
+                    payment:
+                      method: ewallet
+                      status: pending
+                      provider: maya
+                      sessionId: chk_123
+                      checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                      flag: {}
+                    statusHistory:
+                    - status: paid
+                      at: '2026-11-29T08:00:00.000Z'
+                      actor:
+                        type: null
+                        id: 1
+                    canCancel: true
+                    createdAt: '2026-11-29T08:00:00.000Z'
+                    updatedAt: '2026-11-29T08:00:00.000Z'
+                  payment:
+                    method: ewallet
+                    status: pending
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+        '400':
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: BAD_REQUEST
+                  message: Malformed request
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders:
+    get:
+      tags:
+      - Orders
+      summary: List my orders (staff see all, with filters)
+      operationId: get_orders
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - active
+          - past
+          - pending_payment
+          - paid
+          - preparing
+          - ready
+          - completed
+          - cancelled
+          - expired
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+        description: 'Staff: first day (YYYY-MM-DD)'
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+        description: 'Staff: last day (YYYY-MM-DD)'
+      - name: flagged
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: 'Staff: only orders with a payment mismatch'
+      - name: search
+        in: query
+        schema:
+          type: string
+        description: 'Staff: order number'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 50
+        description: Maximum 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 8
+                  orderNumber: BG-8930
+                  status: pending_payment
+                  fulfillment: null
+                  branchId: 1
+                  pickupTime: '14:30'
+                  pickupSlot: '14:30'
+                  items:
+                  - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  payment:
+                    method: ewallet
+                    status: pending
+                    provider: maya
+                    sessionId: chk_123
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                    flag: {}
+                  statusHistory:
+                  - status: paid
+                    at: '2026-11-29T08:00:00.000Z'
+                    actor:
+                      type: null
+                      id: 1
+                  canCancel: true
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                  updatedAt: '2026-11-29T08:00:00.000Z'
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 20
+                  totalPages: 1
+                  hasNext: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}:
+    get:
+      tags:
+      - Orders
+      summary: Get one order
+      operationId: get_orders_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 8
+                  orderNumber: BG-8930
+                  status: pending_payment
+                  fulfillment: null
+                  branchId: 1
+                  pickupTime: '14:30'
+                  pickupSlot: '14:30'
+                  items:
+                  - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  payment:
+                    method: ewallet
+                    status: pending
+                    provider: maya
+                    sessionId: chk_123
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                    flag: {}
+                  statusHistory:
+                  - status: paid
+                    at: '2026-11-29T08:00:00.000Z'
+                    actor:
+                      type: null
+                      id: 1
+                  canCancel: true
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                  updatedAt: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}/cancel:
+    post:
+      tags:
+      - Orders
+      summary: Cancel an unpaid order (a paid order returns 409)
+      operationId: post_orders_id_cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 8
+                  orderNumber: BG-8930
+                  status: pending_payment
+                  fulfillment: null
+                  branchId: 1
+                  pickupTime: '14:30'
+                  pickupSlot: '14:30'
+                  items:
+                  - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  payment:
+                    method: ewallet
+                    status: pending
+                    provider: maya
+                    sessionId: chk_123
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                    flag: {}
+                  statusHistory:
+                  - status: paid
+                    at: '2026-11-29T08:00:00.000Z'
+                    actor:
+                      type: null
+                      id: 1
+                  canCancel: true
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                  updatedAt: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}/reorder:
+    post:
+      tags:
+      - Orders
+      summary: Put the items of an old order back in the cart
+      operationId: post_orders_id_reorder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}/reconcile:
+    post:
+      tags:
+      - Orders
+      summary: Ask the gateway for the real payment status (missed-webhook recovery)
+      operationId: post_orders_id_reconcile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 8
+                  orderNumber: BG-8930
+                  status: pending_payment
+                  fulfillment: null
+                  branchId: 1
+                  pickupTime: '14:30'
+                  pickupSlot: '14:30'
+                  items:
+                  - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  payment:
+                    method: ewallet
+                    status: pending
+                    provider: maya
+                    sessionId: chk_123
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                    flag: {}
+                  statusHistory:
+                  - status: paid
+                    at: '2026-11-29T08:00:00.000Z'
+                    actor:
+                      type: null
+                      id: 1
+                  canCancel: true
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                  updatedAt: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}/retry-payment:
+    post:
+      tags:
+      - Orders
+      summary: New payment session after a failed attempt
+      operationId: post_orders_id_retry_payment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      order:
+                        $ref: '#/components/schemas/Order'
+                      payment:
+                        type: object
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  order:
+                    id: 8
+                    orderNumber: BG-8930
+                    status: pending_payment
+                    fulfillment: null
+                    branchId: 1
+                    pickupTime: '14:30'
+                    pickupSlot: '14:30'
+                    items:
+                    - {}
+                    pricing:
+                      subtotal: 300
+                      discount: 30
+                      deliveryFee: 0
+                      total: 270
+                      currency: PHP
+                    payment:
+                      method: ewallet
+                      status: pending
+                      provider: maya
+                      sessionId: chk_123
+                      checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                      flag: {}
+                    statusHistory:
+                    - status: paid
+                      at: '2026-11-29T08:00:00.000Z'
+                      actor:
+                        type: null
+                        id: 1
+                    canCancel: true
+                    createdAt: '2026-11-29T08:00:00.000Z'
+                    updatedAt: '2026-11-29T08:00:00.000Z'
+                  payment: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /orders/{id}/status:
+    patch:
+      tags:
+      - Orders
+      summary: Move an order through preparing, ready, completed (admin/barista)
+      operationId: patch_orders_id_status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - preparing
+                  - ready
+                  - completed
+                  - cancelled
+                  example: preparing
+              required:
+              - status
+              additionalProperties: false
+            example:
+              status: preparing
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 8
+                  orderNumber: BG-8930
+                  status: pending_payment
+                  fulfillment: null
+                  branchId: 1
+                  pickupTime: '14:30'
+                  pickupSlot: '14:30'
+                  items:
+                  - {}
+                  pricing:
+                    subtotal: 300
+                    discount: 30
+                    deliveryFee: 0
+                    total: 270
+                    currency: PHP
+                  payment:
+                    method: ewallet
+                    status: pending
+                    provider: maya
+                    sessionId: chk_123
+                    checkoutUrl: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+                    flag: {}
+                  statusHistory:
+                  - status: paid
+                    at: '2026-11-29T08:00:00.000Z'
+                    actor:
+                      type: null
+                      id: 1
+                  canCancel: true
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                  updatedAt: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '403':
+          description: This action is restricted to store staff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: FORBIDDEN
+                  message: This action is restricted to store staff
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+      description: Requires the **admin** or **barista** role. Baristas may only set
+        preparing, ready and completed.
+  /payments/sandbox/{sessionId}:
+    get:
+      tags:
+      - Payments
+      summary: Mock hosted payment page (development only, HTML)
+      operationId: get_payments_sandbox_sessionId
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            text/html:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /payments/sandbox/{sessionId}/pay:
+    post:
+      tags:
+      - Payments
+      summary: 'Mock page: customer chooses pay (development only)'
+      operationId: post_payments_sandbox_sessionId_pay
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects back to the frontend payment page
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /payments/sandbox/{sessionId}/cancel:
+    post:
+      tags:
+      - Payments
+      summary: 'Mock page: customer chooses cancel (development only)'
+      operationId: post_payments_sandbox_sessionId_cancel
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects back to the frontend payment page
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /payments/sandbox/{sessionId}/fail:
+    post:
+      tags:
+      - Payments
+      summary: 'Mock page: customer chooses fail (development only)'
+      operationId: post_payments_sandbox_sessionId_fail
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects back to the frontend payment page
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /webhooks/payments:
+    post:
+      tags:
+      - Webhooks
+      summary: Signed payment webhook (HMAC-SHA256 of the raw body in X-Webhook-Signature)
+      operationId: post_webhooks_payments
+      parameters:
+      - name: X-Webhook-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: sha256=<hex HMAC of the raw body using WEBHOOK_SECRET>
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEvent'
+            example:
+              id: evt_1001
+              type: checkout_session.payment.paid
+              data:
+                sessionId: cs_1000_abc123
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/WebhookResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  received: true
+                  duplicate: false
+                  applied: true
+                  status: null
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      description: No bearer token. The request is authenticated by the HMAC signature
+        of the raw body. A missing or wrong signature returns 401 and changes nothing.
+        Replaying an event id is a harmless duplicate.
+  /webhooks/maya:
+    post:
+      tags:
+      - Webhooks
+      summary: Maya callback (secret token in the query; status is re-read from Maya)
+      operationId: post_webhooks_maya
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: chk_123
+                paymentStatus:
+                  type: string
+                  example: PAYMENT_SUCCESS
+                requestReferenceNumber:
+                  type: string
+                  example: BG-8930-ab12cd
+              additionalProperties: false
+            example:
+              id: chk_123
+              paymentStatus: PAYMENT_SUCCESS
+              requestReferenceNumber: BG-8930-ab12cd
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/WebhookResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  received: true
+                  duplicate: false
+                  applied: true
+                  status: null
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+  /rewards:
+    get:
+      tags:
+      - Rewards
+      summary: Points, tier and streak summary
+      operationId: get_rewards
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /rewards/catalog:
+    get:
+      tags:
+      - Rewards
+      summary: Rewards that can be redeemed
+      operationId: get_rewards_catalog
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /rewards/redeem:
+    post:
+      tags:
+      - Rewards
+      summary: Redeem points for a coupon
+      operationId: post_rewards_redeem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rewardId:
+                  type: integer
+                  example: 1
+              required:
+              - rewardId
+              additionalProperties: false
+            example:
+              rewardId: 1
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '409':
+          description: Conflict or illegal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: CONFLICT
+                  message: Conflict or illegal state
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /rewards/coupons:
+    get:
+      tags:
+      - Rewards
+      summary: My reward coupons
+      operationId: get_rewards_coupons
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /rewards/history:
+    get:
+      tags:
+      - Rewards
+      summary: Points history
+      operationId: get_rewards_history
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 50
+        description: Maximum 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - {}
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 20
+                  totalPages: 1
+                  hasNext: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /rewards/streak/check-in:
+    post:
+      tags:
+      - Rewards
+      summary: Daily streak check-in
+      operationId: post_rewards_streak_check_in
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List notifications
+      operationId: get_notifications
+      parameters:
+      - name: unread
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 50
+        description: Maximum 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - id: 1
+                  type: order
+                  title: Payment received
+                  body: 'BG-8930: We got your payment.'
+                  read: false
+                  createdAt: '2026-11-29T08:00:00.000Z'
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 20
+                  totalPages: 1
+                  hasNext: false
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: Mark all as read
+      operationId: post_notifications_read_all
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      updated:
+                        type: integer
+                        example: 3
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  updated: 3
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /notifications/{id}/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark one as read
+      operationId: patch_notifications_id_read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Numeric id
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  id: 1
+                  type: order
+                  title: Payment received
+                  body: 'BG-8930: We got your payment.'
+                  read: false
+                  createdAt: '2026-11-29T08:00:00.000Z'
+        '401':
+          description: Missing bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: TOKEN_MISSING
+                  message: Missing bearer token
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: NOT_FOUND
+                  message: Resource not found
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - bearerAuth: []
+  /ai/recommendations:
+    post:
+      tags:
+      - AI
+      summary: AI product discovery assistant (grounded in database products)
+      operationId: post_ai_recommendations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiRequest'
+            example:
+              query: something sweet and cold
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                  label: AI-Assisted
+                  disclaimer: Suggestions are AI-assisted. Names, prices and availability
+                    come from our menu.
+                  summary: Here are 2 picks for you.
+                  products:
+                  - id: 1
+                    name: Spanish Latte
+                    description: Espresso with steamed milk and condensed milk.
+                    category: hot
+                    price: 150
+                    currency: PHP
+                    imageUrl: /api/v1/products/1/image
+                    isBestSeller: true
+                    plantBased: false
+                    tags:
+                    - sweet
+                    isAvailable: true
+                    lowStock: false
+                    optionGroups:
+                    - {}
+                    isFavorite: false
+                    stock: 100
+                    isActive: true
+                  reasons:
+                  - productId: 6
+                    reason: Sweet and creamy over ice
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '429':
+          description: Too many requests. Please wait a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests. Please wait a moment.
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - {}
+      - bearerAuth: []
+  /contact/channels:
+    get:
+      tags:
+      - Contact
+      summary: Support channels
+      operationId: get_contact_channels
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data:
+                - {}
+  /contact:
+    post:
+      tags:
+      - Contact
+      summary: Send a support message
+      operationId: post_contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Maya
+                email:
+                  type: string
+                  example: maya@example.com
+                message:
+                  type: string
+                  example: Where is my order?
+                  minLength: 10
+                channel:
+                  type: string
+                  example: email
+                orderId:
+                  type: integer
+                  example: 1
+              required:
+              - name
+              - email
+              - message
+              additionalProperties: false
+            example:
+              name: Maya
+              email: maya@example.com
+              message: Where is my order?
+              channel: email
+              orderId: 1
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                data: {}
+        '422':
+          description: Please fix the highlighted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Please fix the highlighted fields
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+        '429':
+          description: Too many requests. Please wait a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests. Please wait a moment.
+                requestId: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      security:
+      - {}
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token from POST /auth/login or /auth/register
+  schemas:
+    Meta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 20
+        totalPages:
+          type: integer
+          example: 1
+        hasNext:
+          type: boolean
+          example: false
+      additionalProperties: false
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Please fix the highlighted fields
+            details:
+              description: Field errors or extra context
+              example:
+              - field: price
+                message: price must be at least 1
+          required:
+          - code
+          - message
+          additionalProperties: false
+        requestId:
+          type: string
+          example: 5b1c9d1e-3b5f-4a52-9a1b-2f3a9c1d7e11
+      required:
+      - success
+      - error
+      - requestId
+      additionalProperties: false
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Spanish Latte
+        description:
+          type: string
+          example: Espresso with steamed milk and condensed milk.
+        category:
+          type: string
+          example: hot
+        price:
+          type: number
+          example: 150
+        currency:
+          type: string
+          example: PHP
+        imageUrl:
+          type: string
+          example: /api/v1/products/1/image
+        isBestSeller:
+          type: boolean
+          example: true
+        plantBased:
+          type: boolean
+          example: false
+        tags:
+          type: array
+          items:
+            type: string
+            example: sweet
+        isAvailable:
+          type: boolean
+          example: true
+        lowStock:
+          type: boolean
+          example: false
+        optionGroups:
+          type: array
+          items:
+            type: object
+        isFavorite:
+          type: boolean
+          example: false
+        stock:
+          type: integer
+          example: 100
+          description: Staff only
+        isActive:
+          type: boolean
+          example: true
+      additionalProperties: false
+    ProductInput:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Mocha Latte
+          minLength: 2
+          maxLength: 80
+        description:
+          type: string
+          example: Espresso, milk and chocolate
+          maxLength: 300
+        category:
+          type: string
+          example: hot
+          description: Key of an existing category
+        price:
+          type: number
+          example: 160
+          minimum: 1
+          maximum: 5000
+        imageUrl:
+          type: string
+          example: ''
+          maxLength: 300
+        stock:
+          type: integer
+          example: 90
+          minimum: 0
+          maximum: 10000
+        stockReason:
+          type: string
+          example: Initial stock
+          description: Written to the stock audit trail when stock changes
+        isBestSeller:
+          type: boolean
+          example: false
+        available:
+          type: boolean
+          example: true
+        plantBased:
+          type: boolean
+          example: false
+        tags:
+          type: array
+          items:
+            type: string
+            example: sweet
+      required:
+      - name
+      - category
+      - price
+      - stock
+      additionalProperties: false
+    Category:
+      type: object
+      properties:
+        key:
+          type: string
+          example: beans
+        label:
+          type: string
+          example: Coffee Beans
+        productCount:
+          type: integer
+          example: 3
+      additionalProperties: false
+    Branch:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: BGC High Street
+        address:
+          type: string
+          example: 9th Ave cor. 28th St
+        city:
+          type: string
+          example: Taguig City
+        openTime:
+          type: string
+          example: 07:00
+        closeTime:
+          type: string
+          example: '21:00'
+        phone:
+          type: string
+          example: 02 8123 4567
+        acceptsDelivery:
+          type: boolean
+          example: true
+        slotCapacity:
+          type: integer
+          example: 5
+      additionalProperties: false
+    PickupSlots:
+      type: object
+      properties:
+        branchId:
+          type: integer
+          example: 1
+        date:
+          type: string
+          example: '2026-11-29'
+        slotMinutes:
+          type: integer
+          example: 15
+        capacity:
+          type: integer
+          example: 5
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              slot:
+                type: string
+                example: '14:30'
+              capacity:
+                type: integer
+                example: 5
+              booked:
+                type: integer
+                example: 2
+              remaining:
+                type: integer
+                example: 3
+              available:
+                type: boolean
+                example: true
+            additionalProperties: false
+      additionalProperties: false
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        fullName:
+          type: string
+          example: Maya Santos
+        email:
+          type: string
+          example: maya.santos@email.com
+        phone:
+          type: string
+          example: 09178902341
+        address:
+          type: string
+          example: Jose Ong St., Iligan City
+        role:
+          type: string
+          enum:
+          - customer
+          - admin
+          - barista
+        tier:
+          type: string
+          example: Gold
+        pointsBalance:
+          type: integer
+          example: 120
+      additionalProperties: false
+    AuthSession:
+      type: object
+      properties:
+        token:
+          type: string
+          example: 3f6c...64 hex characters
+        tokenType:
+          type: string
+          example: Bearer
+        expiresAt:
+          type: string
+          example: '2026-11-30T04:00:00.000Z'
+        user:
+          $ref: '#/components/schemas/User'
+      additionalProperties: false
+    CartLine:
+      type: object
+      properties:
+        itemId:
+          type: integer
+          example: 1
+        productId:
+          type: integer
+          example: 13
+        name:
+          type: string
+          example: Butter Croissant
+        quantity:
+          type: integer
+          example: 2
+        unitPrice:
+          type: number
+          example: 150
+        lineTotal:
+          type: number
+          example: 300
+        issues:
+          type: array
+          items:
+            type: object
+      additionalProperties: false
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartLine'
+        pricing:
+          $ref: '#/components/schemas/Pricing'
+        couponCode:
+          type: string
+          nullable: true
+          example: BREWGO10
+      additionalProperties: false
+    Pricing:
+      type: object
+      properties:
+        subtotal:
+          type: number
+          example: 300
+        discount:
+          type: number
+          example: 30
+        deliveryFee:
+          type: number
+          example: 0
+        total:
+          type: number
+          example: 270
+        currency:
+          type: string
+          example: PHP
+      additionalProperties: false
+    StatusHistoryEntry:
+      type: object
+      properties:
+        status:
+          type: string
+          example: paid
+        at:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+        actor:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - customer
+              - admin
+              - barista
+              - gateway
+              - system
+            id:
+              type: integer
+              nullable: true
+              example: 1
+          additionalProperties: false
+      additionalProperties: false
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 8
+        orderNumber:
+          type: string
+          example: BG-8930
+        status:
+          type: string
+          enum:
+          - pending_payment
+          - paid
+          - preparing
+          - ready
+          - completed
+          - cancelled
+          - expired
+          example: pending_payment
+        fulfillment:
+          type: string
+          enum:
+          - pickup
+          - delivery
+        branchId:
+          type: integer
+          example: 1
+        pickupTime:
+          type: string
+          example: '14:30'
+        pickupSlot:
+          type: string
+          example: '14:30'
+        items:
+          type: array
+          items:
+            type: object
+        pricing:
+          $ref: '#/components/schemas/Pricing'
+        payment:
+          type: object
+          properties:
+            method:
+              type: string
+              example: ewallet
+            status:
+              type: string
+              example: pending
+            provider:
+              type: string
+              example: maya
+            sessionId:
+              type: string
+              example: chk_123
+            checkoutUrl:
+              type: string
+              example: https://pg-sandbox.paymaya.com/checkout?id=chk_123
+            flag:
+              type: object
+              description: Present when the gateway reported a different amount or
+                currency
+          additionalProperties: false
+        statusHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusHistoryEntry'
+        canCancel:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+        updatedAt:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+      additionalProperties: false
+    CheckoutInput:
+      type: object
+      properties:
+        fulfillment:
+          type: string
+          enum:
+          - pickup
+          - delivery
+          example: pickup
+        paymentMethod:
+          type: string
+          enum:
+          - ewallet
+          - card
+          - cash
+          example: ewallet
+        branchId:
+          type: integer
+          example: 1
+        pickupTime:
+          type: string
+          example: '14:30'
+          description: Use "ASAP" or a 24-hour HH:MM time. HH:MM reserves a pickup
+            slot.
+        deliveryAddress:
+          type: string
+          example: Quezon Ave, Iligan City
+        couponCode:
+          type: string
+          example: BREWGO10
+        note:
+          type: string
+          example: Less ice
+      required:
+      - fulfillment
+      - paymentMethod
+      additionalProperties: false
+    Coupon:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        code:
+          type: string
+          example: BREWGO10
+        title:
+          type: string
+          example: 10% off your order
+        type:
+          type: string
+          enum:
+          - percent
+          - fixed
+        value:
+          type: number
+          example: 10
+        minSpend:
+          type: number
+          example: 100
+        expiresAt:
+          type: string
+          example: '2027-11-29T00:00:00.000Z'
+        usageLimit:
+          type: integer
+          nullable: true
+          example: 500
+        perCustomerLimit:
+          type: integer
+          example: 1
+        active:
+          type: boolean
+          example: true
+        usageCount:
+          type: integer
+          example: 3
+        remaining:
+          type: integer
+          nullable: true
+          example: 497
+        expired:
+          type: boolean
+          example: false
+      additionalProperties: false
+    CouponInput:
+      type: object
+      properties:
+        code:
+          type: string
+          example: WELCOME50
+          pattern: ^[A-Za-z0-9_-]+$
+        title:
+          type: string
+          example: PHP 50 off
+        type:
+          type: string
+          enum:
+          - percent
+          - fixed
+        value:
+          type: number
+          example: 50
+        minSpend:
+          type: number
+          example: 200
+        expiresAt:
+          type: string
+          example: '2027-12-31T23:59:59Z'
+        usageLimit:
+          type: integer
+          example: 100
+        perCustomerLimit:
+          type: integer
+          example: 1
+        active:
+          type: boolean
+          example: true
+      required:
+      - code
+      - title
+      - type
+      - value
+      - expiresAt
+      additionalProperties: false
+    StockAdjustmentInput:
+      type: object
+      properties:
+        delta:
+          type: integer
+          example: -5
+          description: Relative change. Send delta OR setTo.
+        setTo:
+          type: integer
+          example: 20
+          description: Absolute count. Send delta OR setTo.
+        reason:
+          type: string
+          example: damaged in storage
+          minLength: 3
+          maxLength: 200
+      required:
+      - reason
+      additionalProperties: false
+    StockAdjustment:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        productId:
+          type: integer
+          example: 14
+        productName:
+          type: string
+          example: House Blend Beans 250g
+        previousStock:
+          type: integer
+          example: 25
+        newStock:
+          type: integer
+          example: 20
+        delta:
+          type: integer
+          example: -5
+        reason:
+          type: string
+          example: damaged in storage
+        actor:
+          type: object
+          properties:
+            type:
+              type: string
+              example: admin
+            id:
+              type: integer
+              example: 3
+          additionalProperties: false
+        at:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+      additionalProperties: false
+    Dashboard:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+        currency:
+          type: string
+          example: PHP
+        totalOrders:
+          type: integer
+          example: 12
+        paidOrders:
+          type: integer
+          example: 9
+        grossSales:
+          type: number
+          example: 3450
+        pendingOrders:
+          type: integer
+          example: 2
+        ordersByStatus:
+          type: object
+        lowStockThreshold:
+          type: integer
+          example: 5
+        lowStock:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+                example: 12
+              name:
+                type: string
+                example: Almond Croissant
+              category:
+                type: string
+                example: pastries
+              stock:
+                type: integer
+                example: 3
+            additionalProperties: false
+        flaggedPayments:
+          type: array
+          items:
+            type: object
+      additionalProperties: false
+    AiRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          example: something sweet and cold
+          minLength: 3
+          maxLength: 200
+      required:
+      - query
+      additionalProperties: false
+    AiResult:
+      type: object
+      properties:
+        label:
+          type: string
+          example: AI-Assisted
+        disclaimer:
+          type: string
+          example: Suggestions are AI-assisted. Names, prices and availability come
+            from our menu.
+        summary:
+          type: string
+          example: Here are 2 picks for you.
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        reasons:
+          type: array
+          items:
+            type: object
+            properties:
+              productId:
+                type: integer
+                example: 6
+              reason:
+                type: string
+                example: Sweet and creamy over ice
+            additionalProperties: false
+      additionalProperties: false
+    WebhookEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          example: evt_1001
+        type:
+          type: string
+          example: checkout_session.payment.paid
+        data:
+          type: object
+          properties:
+            sessionId:
+              type: string
+              example: cs_1000_abc123
+          required:
+          - sessionId
+          additionalProperties: false
+      required:
+      - id
+      - type
+      - data
+      additionalProperties: false
+    WebhookResult:
+      type: object
+      properties:
+        received:
+          type: boolean
+          example: true
+        duplicate:
+          type: boolean
+          example: false
+        applied:
+          type: boolean
+          example: true
+        status:
+          type: string
+          enum:
+          - processed
+          - ignored
+          - unverified
+          - unmatched
+          - failed
+      additionalProperties: false
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        type:
+          type: string
+          example: order
+        title:
+          type: string
+          example: Payment received
+        body:
+          type: string
+          example: 'BG-8930: We got your payment.'
+        read:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          example: '2026-11-29T08:00:00.000Z'
+      additionalProperties: false
+
